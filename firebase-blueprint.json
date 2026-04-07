@@ -1,0 +1,37 @@
+{
+  "entities": {
+    "Channel": {
+      "title": "Channel",
+      "description": "A channel for passing messages.",
+      "type": "object",
+      "properties": {
+        "hostUserId": { "type": "string", "description": "The UID of the user who created the channel." },
+        "channelName": { "type": "string", "description": "The name of the channel." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the channel was created." }
+      },
+      "required": ["hostUserId", "channelName", "createdAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A message sent in a channel.",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string", "description": "The content of the message." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the message was sent." },
+        "senderStatus": { "type": "string", "enum": ["anonymous", "host"], "description": "Whether the sender is anonymous or the host." },
+        "sessionId": { "type": "string", "description": "The session ID of the anonymous user." }
+      },
+      "required": ["text", "createdAt", "senderStatus", "sessionId"]
+    }
+  },
+  "firestore": {
+    "/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/Channel" },
+      "description": "Stores all the channels."
+    },
+    "/channels/{channelId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Stores messages for a specific channel."
+    }
+  }
+}

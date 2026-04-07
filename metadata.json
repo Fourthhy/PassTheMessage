@@ -1,0 +1,5 @@
+{
+  "name": "Pass the Message",
+  "description": "A real-time messaging app where hosts can create channels and anyone can send messages anonymously.",
+  "requestFramePermissions": []
+}

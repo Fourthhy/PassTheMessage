@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: channels
+    // Document ID: auto-generated
+    // Fields:
+    //   - hostUserId: string (required) - UID of the creator
+    //   - channelName: string (required, max 100 chars) - Name of the channel
+    //   - createdAt: timestamp (required) - Creation time
+    //
+    // Collection: channels/{channelId}/messages
+    // Document ID: auto-generated
+    // Fields:
+    //   - text: string (required, max 1000 chars) - Message content
+    //   - createdAt: timestamp (required) - Creation time
+    //   - senderStatus: string (required, 'anonymous' or 'host') - Sender type
+    //   - sessionId: string (required) - Session ID of the anonymous user
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasOnlyAllowedFields(allowedFields) {
+      return request.resource.data.keys().hasOnly(allowedFields);
+    }
+
+    function hasRequiredFields(requiredFields) {
+      return request.resource.data.keys().hasAll(requiredFields);
+    }
+
+    function isValidChannel() {
+      return hasRequiredFields(['hostUserId', 'channelName', 'createdAt']) &&
+             hasOnlyAllowedFields(['hostUserId', 'channelName', 'createdAt']) &&
+             request.resource.data.hostUserId is string &&
+             request.resource.data.channelName is string &&
+             request.resource.data.channelName.size() > 0 &&
+             request.resource.data.channelName.size() <= 100 &&
+             request.resource.data.createdAt is timestamp;
+    }
+
+    function isValidMessage() {
+      return hasRequiredFields(['text', 'createdAt', 'senderStatus', 'sessionId']) &&
+             hasOnlyAllowedFields(['text', 'createdAt', 'senderStatus', 'sessionId']) &&
+             request.resource.data.text is string &&
+             request.resource.data.text.size() > 0 &&
+             request.resource.data.text.size() <= 1000 &&
+             request.resource.data.createdAt is timestamp &&
+             request.resource.data.senderStatus in ['anonymous', 'host'] &&
+             request.resource.data.sessionId is string &&
+             request.resource.data.sessionId.size() > 0;
+    }
+
+    match /channels/{channelId} {
+      // Anyone can read a channel to see its name and existance
+      allow read: if true;
+      
+      // Only authenticated users can create, and they must be the host
+      allow create: if isAuthenticated() && 
+                    isValidChannel() && 
+                    request.resource.data.hostUserId == request.auth.uid;
+                    
+      // Only the host can update or delete
+      allow update: if isOwner(resource.data.hostUserId) && 
+                    isValidChannel() &&
+                    request.resource.data.hostUserId == resource.data.hostUserId; // hostUserId is immutable
+                    
+      allow delete: if isOwner(resource.data.hostUserId);
+
+      match /messages/{messageId} {
+        // Anyone can read messages in a channel
+        allow read: if true;
+        
+        // Anyone can create a message
+        allow create: if isValidMessage();
+        
+        // No one can update messages
+        allow update: if false;
+        
+        // Only the channel host can delete messages
+        allow delete: if isOwner(get(/databases/$(database)/documents/channels/$(channelId)).data.hostUserId);
+      }
+    }
+  }
+}
